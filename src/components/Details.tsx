@@ -73,21 +73,18 @@ function Body({ s }: { s: Selected }) {
   }
 
   const moveProject = (projectId: string) => {
-    const first = w.data.domains.find((d) => d.project_id === projectId)
-    if (!first) {
-      w.toast('That project has no domains yet', 'warn')
-      return
-    }
-    const patch: Parameters<typeof w.updateItem>[1] = { domain_id: first.id }
+    const patch: Parameters<typeof w.updateItem>[1] = { project_id: projectId, domain_id: null }
     let extra = ''
     if (s.type === 'task' && s.item.assignee_id && !w.memberIds(projectId).includes(s.item.assignee_id)) {
       patch.assignee_id = w.me
       extra = ' · assigned to you'
     }
-    if (!w.updateItem(ref, patch)) w.toast(`Moved to ${w.proj(projectId)?.name} / ${first.name}${extra}`)
+    if (!w.updateItem(ref, patch)) w.toast(`Moved to ${w.proj(projectId)?.name}${extra}`)
   }
   const moveDomain = (domainId: string) => {
-    if (!w.updateItem(ref, { domain_id: domainId })) w.toast(`Moved to ${w.dom(domainId)?.name}`)
+    if (!w.updateItem(ref, { project_id: s.type === 'task' ? s.project.id : undefined, domain_id: domainId || null })) {
+      w.toast(domainId ? `Moved to ${w.dom(domainId)?.name}` : 'Domain removed')
+    }
   }
 
   const subs = s.type === 'task' ? w.subsOf(item.id) : []
@@ -148,7 +145,8 @@ function Body({ s }: { s: Selected }) {
             </label>
             <label className="field">
               <span>Domain</span>
-              <select value={s.domain.id} onChange={(e) => moveDomain(e.target.value)}>
+              <select value={s.domain?.id ?? ''} onChange={(e) => moveDomain(e.target.value)}>
+                <option value="">No domain</option>
                 {w.data.domains.filter((d) => d.project_id === s.project.id).map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}

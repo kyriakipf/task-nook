@@ -120,13 +120,95 @@ function DomainDialog({ projectId }: { projectId?: string }) {
   )
 }
 
+/** Searchable domain dropdown. Typing something that doesn't exist offers to create it. */
+function DomainPicker(props: {
+  options: { id: string; name: string }[]
+  value: string
+  newName: string
+  onPick: (id: string) => void
+  onCreate: (name: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const t = text.trim()
+  const lower = t.toLowerCase()
+  const matches = props.options.filter((o) => o.name.toLowerCase().includes(lower))
+  const exact = props.options.some((o) => o.name.toLowerCase() === lower)
+  const canCreate = !!t && !exact
+  const label = props.newName || props.options.find((o) => o.id === props.value)?.name || ''
+  const pick = (id: string) => {
+    props.onPick(id)
+    setOpen(false)
+    setText('')
+  }
+  const create = () => {
+    props.onCreate(t)
+    setOpen(false)
+    setText('')
+  }
+  return (
+    <div className="combo">
+      <input
+        role="combobox"
+        aria-expanded={open}
+        aria-label="Domain"
+        autoComplete="off"
+        placeholder="No domain"
+        value={open ? text : label}
+        onFocus={() => {
+          setText('')
+          setOpen(true)
+        }}
+        onBlur={() => setOpen(false)}
+        onChange={(e) => {
+          setText(e.target.value)
+          setOpen(true)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            if (!open) return
+            if (matches.length) pick(matches[0].id)
+            else if (canCreate) create()
+            else pick('')
+          } else if (e.key === 'Escape' && open) {
+            e.stopPropagation()
+            setOpen(false)
+          }
+        }}
+      />
+      {open && (
+        <ul className="combolist" role="listbox">
+          {!t && (
+            <li role="option" aria-selected={!props.value && !props.newName} onMouseDown={(e) => { e.preventDefault(); pick('') }}>
+              No domain
+            </li>
+          )}
+          {matches.map((o) => (
+            <li key={o.id} role="option" aria-selected={o.id === props.value && !props.newName} onMouseDown={(e) => { e.preventDefault(); pick(o.id) }}>
+              {o.name}
+            </li>
+          ))}
+          {canCreate && (
+            <li className="create" role="option" aria-selected="false" onMouseDown={(e) => { e.preventDefault(); create() }}>
+              + Create domain “{t}”
+            </li>
+          )}
+          {t && !matches.length && !canCreate && <li className="none">No matches</li>}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function TaskDialog({ domainId }: { domainId?: string }) {
   const w = useW()
   const { projects, domains } = w.data
   const d0 = domainId ? w.dom(domainId) : undefined
   const initProject = d0?.project_id ?? w.scope.p ?? projects[0]?.id ?? ''
   const [project, setProject] = useState(initProject)
-  const [domain, setDomain] = useState(d0 ? d0.id : (domains.find((d) => d.project_id === initProject)?.id ?? ''))
+  const [domain, setDomain] = useState(d0 ? d0.id : '')
+  const [newDomain, setNewDomain] = useState('')
   const [title, setTitle] = useState('')
   const [status, setStatus] = useState<Status>('todo')
   const [notes, setNotes] = useState('')
@@ -137,9 +219,19 @@ function TaskDialog({ domainId }: { domainId?: string }) {
       title="New task"
       submit="Add task"
       onSubmit={async () => {
-        if (!domain) return 'This project has no domains yet. Add a domain first.'
         if (!title.trim()) return 'Give the task a title.'
-        const { id, error } = await w.addTask({ domain_id: domain, title: title.trim(), status, notes: notes.trim(), assignee_id: assignee || null })
+        let domainId: string | null = domain || null
+        if (newDomain) {
+          const same = domains.find((d) => d.project_id === project && d.name.toLowerCase() === newDomain.toLowerCase())
+          if (same) domainId = same.id
+          else {
+            const made = await w.addDomain(project, newDomain)
+            if (made.error) return made.error
+            domainId = made.id
+            if (!w.expanded[project]) w.toggleExpanded(project)
+          }
+        }
+        const { id, error } = await w.addTask({ project_id: project, domain_id: domainId, title: title.trim(), status, notes: notes.trim(), assignee_id: assignee || null })
         if (error) return error
         if (status === 'done' && !w.effDone) {
           w.toast('Task added (hidden because done tasks are off)')
@@ -155,7 +247,8 @@ function TaskDialog({ domainId }: { domainId?: string }) {
           value={project}
           onChange={(e) => {
             setProject(e.target.value)
-            setDomain(domains.find((d) => d.project_id === e.target.value)?.id ?? '')
+            setDomain('')
+            setNewDomain('')
             setAssignee(w.memberIds(e.target.value).includes(w.me) ? w.me : '')
           }}
         >
@@ -164,13 +257,22 @@ function TaskDialog({ domainId }: { domainId?: string }) {
           ))}
         </select>
       </Field>
-      <Field label="Domain">
-        <select value={domain} onChange={(e) => setDomain(e.target.value)}>
-          {doms.map((d) => (
-            <option key={d.id} value={d.id}>{d.name}</option>
-          ))}
-        </select>
-      </Field>
+      <div className="field">
+        <span>Domain (optional)</span>
+        <DomainPicker
+          options={doms}
+          value={domain}
+          newName={newDomain}
+          onPick={(id) => {
+            setDomain(id)
+            setNewDomain('')
+          }}
+          onCreate={(name) => {
+            setDomain('')
+            setNewDomain(name)
+          }}
+        />
+      </div>
       <Field label="Title">
         <input autoFocus value={title} maxLength={120} placeholder="What needs doing?" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
       </Field>
