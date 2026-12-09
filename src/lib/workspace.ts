@@ -4,6 +4,7 @@ import { supabase } from './supabase'
 import { useData } from './data'
 import type { TaskPatch, WriteOpts } from './data'
 import { useOnline, usePersisted } from './hooks'
+import { colorAt } from '../components/ui'
 import type { Domain, Project, Scope, Sel, Status, Subtask, Task } from './types'
 
 export type Toast = (msg: string, kind?: 'warn') => void
@@ -13,6 +14,7 @@ export type ModalSpec =
   | { kind: 'domain'; projectId?: string }
   | { kind: 'task'; domainId?: string }
   | { kind: 'sub'; taskId: string }
+  | { kind: 'members'; projectId: string }
   | { kind: 'rename'; what: 'p' | 'd'; id: string }
   | { kind: 'confirm'; title: string; name: string; text: string; label: string; onConfirm: () => Promise<string | null> }
 
@@ -47,6 +49,9 @@ export function useWorkspace(session: Session, toast: Toast) {
   const [fProject, setFProject] = useState('all')
   const [fDomain, setFDomain] = useState('all')
   const [fStatus, setFStatus] = useState('all')
+  const [fAssignee, setFAssignee] = useState('all')
+  const [notesAll, setNotesAll] = usePersisted('tasknook:notesAll', false)
+  const [noteOpen, setNoteOpen] = useState<{ pid: string; rect: DOMRect } | null>(null)
   const [modal, setModal] = useState<ModalSpec | null>(null)
   const [sbOpen, setSbOpen] = useState(false)
 
@@ -73,6 +78,28 @@ export function useWorkspace(session: Session, toast: Toast) {
   const proj = useCallback((id: string) => projMap.get(id), [projMap])
   const dom = useCallback((id: string) => domMap.get(id), [domMap])
   const subsOf = useCallback((taskId: string) => subsByTask.get(taskId) ?? [], [subsByTask])
+
+  /* ---------- people ---------- */
+  const me = session.user.id
+  const profMap = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles])
+  const person = useCallback((id: string | null | undefined) => (id ? profMap.get(id) : undefined), [profMap])
+  const colorOf = useCallback(
+    (id: string | null | undefined) => colorAt(Math.max(0, data.profiles.findIndex((p) => p.id === id))),
+    [data.profiles],
+  )
+  const memberIds = useCallback(
+    (pid: string) => data.members.filter((m) => m.project_id === pid).map((m) => m.user_id),
+    [data.members],
+  )
+  const isOwner = useCallback((p: Project) => p.user_id === me && !p.is_personal, [me])
+  const personal = data.projects.find((p) => p.is_personal && p.user_id === me)
+  const shared = data.projects.filter((p) => !p.is_personal)
+  const myNote = useCallback((pid: string) => data.notes.find((n) => n.project_id === pid && n.user_id === me), [data.notes, me])
+  const openNote = (pid: string, el: HTMLElement) => setNoteOpen({ pid, rect: el.getBoundingClientRect() })
+  const closeNote = useCallback(() => {
+    setNoteOpen(null)
+    actions.flushNotes()
+  }, [actions])
 
   /* ---------- navigation (hash based, works on static hosting) ---------- */
   useEffect(() => {
@@ -106,6 +133,8 @@ export function useWorkspace(session: Session, toast: Toast) {
       setFProject('all')
       setFDomain('all')
       setFStatus('all')
+      setFAssignee('all')
+      setNoteOpen(null)
       setSbOpen(false)
     },
     [domMap],
@@ -149,10 +178,14 @@ export function useWorkspace(session: Session, toast: Toast) {
           .filter((t) => {
             if (t.domain_id !== domain.id) return false
             if (t.status === 'done' && !effDone) return false
+            if (fAssignee !== 'all') {
+              const want = fAssignee === 'me' ? me : fAssignee === 'none' ? null : fAssignee
+              if (t.assignee_id !== want) return false
+            }
             const subs = (subsByTask.get(t.id) ?? []).filter((s) => effDone || s.status !== 'done')
             if (fStatus !== 'all' && t.status !== fStatus && !subs.some((s) => s.status === fStatus)) return false
             if (query) {
-              const hay = [t.title, t.notes, t.waiting_on, project.name, domain.name]
+              const hay = [t.title, t.notes, t.waiting_on, project.name, domain.name, profMap.get(t.assignee_id ?? '')?.name ?? '']
               for (const s of subs) hay.push(s.title, s.notes, s.waiting_on)
               if (!hay.join('\n').toLowerCase().includes(query)) return false
             }
@@ -166,7 +199,7 @@ export function useWorkspace(session: Session, toast: Toast) {
       }
     }
     return { groups: out, total: count }
-  }, [data, subsByTask, scope, fProject, fDomain, fStatus, effDone, query])
+  }, [data, subsByTask, scope, fProject, fDomain, fStatus, fAssignee, effDone, query, me, profMap])
 
   const openCounts = useMemo(() => {
     const byProject: Record<string, number> = {}
@@ -246,13 +279,14 @@ export function useWorkspace(session: Session, toast: Toast) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (modal) setModal(null)
+      if (noteOpen) closeNote()
+      else if (modal) setModal(null)
       else if (sel) setSel(null)
       else setSbOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [modal, sel])
+  }, [modal, sel, noteOpen, closeNote])
 
   const signOut = () => void supabase.auth.signOut()
 
@@ -266,7 +300,9 @@ export function useWorkspace(session: Session, toast: Toast) {
     collapsed, toggleCollapsed: (id: string) => setCollapsed((c) => ({ ...c, [id]: !c[id] })),
     scope, go, proj, dom, subsOf, visibleSubs,
     sel, selected, openItem: (s: Sel) => setSel(s), closeDetails: () => setSel(null),
-    q, setQ, fProject, setFProject, fDomain, setFDomain, fStatus, setFStatus,
+    q, setQ, fProject, setFProject, fDomain, setFDomain, fStatus, setFStatus, fAssignee, setFAssignee,
+    me, person, colorOf, memberIds, isOwner, personal, shared,
+    notesAll, toggleNotesAll: () => setNotesAll((v) => !v), noteOpen, openNote, closeNote, myNote,
     effDone, groups, total, openCounts,
     modal, openModal: (m: ModalSpec) => setModal(m), closeModal: () => setModal(null),
     sbOpen, toggleSidebar: () => setSbOpen((v) => !v),
