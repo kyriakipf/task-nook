@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useW } from '../lib/ctx'
 import { STATUSES } from '../lib/types'
+import { Avatar } from './ui'
 import type { Status } from '../lib/types'
 
 function Modal(props: {
@@ -72,7 +73,7 @@ function ProjectDialog() {
         const { id, error } = await w.addProject(n)
         if (error) return error
         w.toggleExpanded(id)
-        w.toast('Project added')
+        w.toast('Project added. Use the people button to add coworkers.')
         return null
       }}
     >
@@ -129,6 +130,7 @@ function TaskDialog({ domainId }: { domainId?: string }) {
   const [title, setTitle] = useState('')
   const [status, setStatus] = useState<Status>('todo')
   const [notes, setNotes] = useState('')
+  const [assignee, setAssignee] = useState(w.me)
   const doms = domains.filter((d) => d.project_id === project)
   return (
     <Modal
@@ -137,7 +139,7 @@ function TaskDialog({ domainId }: { domainId?: string }) {
       onSubmit={async () => {
         if (!domain) return 'This project has no domains yet. Add a domain first.'
         if (!title.trim()) return 'Give the task a title.'
-        const { id, error } = await w.addTask({ domain_id: domain, title: title.trim(), status, notes: notes.trim() })
+        const { id, error } = await w.addTask({ domain_id: domain, title: title.trim(), status, notes: notes.trim(), assignee_id: assignee || null })
         if (error) return error
         if (status === 'done' && !w.effDone) {
           w.toast('Task added (hidden because done tasks are off)')
@@ -154,6 +156,7 @@ function TaskDialog({ domainId }: { domainId?: string }) {
           onChange={(e) => {
             setProject(e.target.value)
             setDomain(domains.find((d) => d.project_id === e.target.value)?.id ?? '')
+            setAssignee(w.memberIds(e.target.value).includes(w.me) ? w.me : '')
           }}
         >
           {projects.map((p) => (
@@ -170,6 +173,14 @@ function TaskDialog({ domainId }: { domainId?: string }) {
       </Field>
       <Field label="Title">
         <input autoFocus value={title} maxLength={120} placeholder="What needs doing?" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label="Assignee">
+        <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+          <option value="">Unassigned</option>
+          {w.memberIds(project).map((id) => (
+            <option key={id} value={id}>{w.person(id)?.name}{id === w.me ? ' (you)' : ''}</option>
+          ))}
+        </select>
       </Field>
       <Field label="Status">
         <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
@@ -213,6 +224,54 @@ function SubDialog({ taskId }: { taskId: string }) {
           ))}
         </select>
       </Field>
+    </Modal>
+  )
+}
+
+function MembersDialog({ projectId }: { projectId: string }) {
+  const w = useW()
+  const p = w.proj(projectId)
+  const current = w.memberIds(projectId)
+  const [picked, setPicked] = useState<string[]>(current)
+  if (!p) return null
+  const own = w.isOwner(p)
+  const owner = w.person(p.user_id)
+  const people = w.data.profiles.filter((u) => own || current.includes(u.id))
+  return (
+    <Modal
+      title={`People on ${p.name}`}
+      submit={own ? 'Save' : 'Close'}
+      text={own ? 'Choose who can see this project and be assigned tasks in it. Only you, as its creator, can change this.' : `Only ${owner?.name ?? 'its creator'}, who created this project, can change who has access.`}
+      onSubmit={async () => {
+        if (!own) return null
+        const err = await w.setMembers(projectId, picked)
+        if (err) return err
+        const removed = current.filter((id) => !picked.includes(id))
+        w.toast(removed.length ? `${removed.map((id) => w.person(id)?.name).join(', ')} removed` : 'People updated')
+        return null
+      }}
+    >
+      <div className="mlist">
+        {people.map((u) => {
+          const on = picked.includes(u.id)
+          const locked = u.id === p.user_id
+          return (
+            <label className="mrow" key={u.id}>
+              {own && (
+                <input
+                  type="checkbox"
+                  checked={on}
+                  disabled={locked}
+                  onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, u.id] : cur.filter((x) => x !== u.id)))}
+                />
+              )}
+              <Avatar name={u.name} color={w.colorOf(u.id)} />
+              <span className="mname">{u.name}{u.id === w.me ? ' (you)' : ''}</span>
+              {locked ? <span className="role">Creator</span> : on ? <span className="role">Member</span> : null}
+            </label>
+          )
+        })}
+      </div>
     </Modal>
   )
 }
@@ -264,6 +323,8 @@ export function DialogHost() {
       return <TaskDialog domainId={m.domainId} />
     case 'sub':
       return <SubDialog taskId={m.taskId} />
+    case 'members':
+      return <MembersDialog projectId={m.projectId} />
     case 'rename':
       return <RenameDialog what={m.what} id={m.id} />
     case 'confirm':
