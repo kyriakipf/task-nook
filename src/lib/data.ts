@@ -48,7 +48,7 @@ export function useData(userId: string, notify: Notify) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const ref = useRef<DataState>(data)
   const pending = useRef(new Map<string, { patch: Record<string, unknown>; timer: number }>())
-  const pendingNotes = useRef(new Map<string, { text: string; timer: number; done?: (e: string | null) => void }>())
+  const pendingNotes = useRef(new Map<string, { projectId: string; text: string; timer: number; done?: (e: string | null) => void }>())
 
   const apply = useCallback((fn: (d: DataState) => DataState) => {
     const next = fn(ref.current)
@@ -209,24 +209,24 @@ export function useData(userId: string, notify: Notify) {
       pendingNotes.current.delete(pid)
       const text = cur.text
       const op = text.trim()
-        ? supabase.from('project_notes').upsert({ project_id: pid, user_id: userId, text, updated_at: nowIso() })
-        : supabase.from('project_notes').delete().eq('project_id', pid).eq('user_id', userId)
+        ? supabase.from('project_notes').upsert({ scope_id: pid, project_id: cur.projectId, user_id: userId, text, updated_at: nowIso() }, { onConflict: 'scope_id,user_id' })
+        : supabase.from('project_notes').delete().eq('scope_id', pid).eq('user_id', userId)
       const error = await db(op)
       cur.done?.(error)
       if (error) notify(error, 'warn')
     },
     [db, notify, userId],
   )
-  const saveNote = (pid: string, text: string, done?: (e: string | null) => void): string | null => {
+  const saveNote = (pid: string, projectId: string, text: string, done?: (e: string | null) => void): string | null => {
     const g = guard()
     if (g) return g
     apply((d) => {
-      const rest = d.notes.filter((n) => !(n.project_id === pid && n.user_id === userId))
-      return { ...d, notes: text.trim() ? [...rest, { project_id: pid, user_id: userId, text, updated_at: nowIso() }] : rest }
+      const rest = d.notes.filter((n) => !(n.scope_id === pid && n.user_id === userId))
+      return { ...d, notes: text.trim() ? [...rest, { scope_id: pid, project_id: projectId, user_id: userId, text, updated_at: nowIso() }] : rest }
     })
     const cur = pendingNotes.current.get(pid)
     if (cur) window.clearTimeout(cur.timer)
-    pendingNotes.current.set(pid, { text, done, timer: window.setTimeout(() => void flushNote(pid), 500) })
+    pendingNotes.current.set(pid, { projectId, text, done, timer: window.setTimeout(() => void flushNote(pid), 500) })
     return null
   }
   const flushNotes = () => {
@@ -256,6 +256,7 @@ export function useData(userId: string, notify: Notify) {
       return {
         ...d,
         domains: d.domains.filter((x) => x.id !== id),
+        notes: d.notes.filter((n) => n.scope_id !== id),
         tasks: d.tasks.filter((t) => t.domain_id !== id),
         subtasks: d.subtasks.filter((s) => !tasks.has(s.task_id)),
       }

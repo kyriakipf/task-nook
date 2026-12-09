@@ -12,7 +12,7 @@ export type Toast = (msg: string, kind?: 'warn') => void
 export type ModalSpec =
   | { kind: 'project' }
   | { kind: 'domain'; projectId?: string }
-  | { kind: 'task'; domainId?: string }
+  | { kind: 'task'; domainId?: string; projectId?: string }
   | { kind: 'sub'; taskId: string }
   | { kind: 'members'; projectId: string }
   | { kind: 'rename'; what: 'p' | 'd'; id: string }
@@ -24,7 +24,6 @@ export type Selected =
 
 export interface Group {
   project: Project
-  /** null = tasks that sit directly in the project, without a domain */
   domain: Domain | null
   tasks: Task[]
 }
@@ -52,7 +51,7 @@ export function useWorkspace(session: Session, toast: Toast) {
   const [fStatus, setFStatus] = useState('all')
   const [fAssignee, setFAssignee] = useState('all')
   const [notesAll, setNotesAll] = usePersisted('tasknook:notesAll', false)
-  const [noteOpen, setNoteOpen] = useState<{ pid: string; rect: DOMRect } | null>(null)
+  const [noteOpen, setNoteOpen] = useState<{ pid: string; projectId: string; label: string; rect: DOMRect } | null>(null)
   const [modal, setModal] = useState<ModalSpec | null>(null)
   const [sbOpen, setSbOpen] = useState(false)
 
@@ -95,8 +94,8 @@ export function useWorkspace(session: Session, toast: Toast) {
   const isOwner = useCallback((p: Project) => p.user_id === me && !p.is_personal, [me])
   const personal = data.projects.find((p) => p.is_personal && p.user_id === me)
   const shared = data.projects.filter((p) => !p.is_personal)
-  const myNote = useCallback((pid: string) => data.notes.find((n) => n.project_id === pid && n.user_id === me), [data.notes, me])
-  const openNote = (pid: string, el: HTMLElement) => setNoteOpen({ pid, rect: el.getBoundingClientRect() })
+  const myNote = useCallback((pid: string) => data.notes.find((n) => n.scope_id === pid && n.user_id === me), [data.notes, me])
+  const openNote = (pid: string, projectId: string, label: string, el: HTMLElement) => setNoteOpen({ pid, projectId, label, rect: el.getBoundingClientRect() })
   const closeNote = useCallback(() => {
     setNoteOpen(null)
     actions.flushNotes()

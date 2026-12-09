@@ -58,6 +58,7 @@ export interface Member {
   user_id: string
 }
 export interface Note {
+  scope_id: string
   project_id: string
   user_id: string
   text: string
