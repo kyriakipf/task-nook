@@ -4,6 +4,7 @@ import { Auth } from './components/Auth'
 import { DialogHost } from './components/Dialogs'
 import { Details } from './components/Details'
 import { MainPane } from './components/MainPane'
+import { Sticky } from './components/Notes'
 import { Sidebar } from './components/Sidebar'
 import { Logo } from './components/ui'
 import { WCtx } from './lib/ctx'
@@ -21,6 +22,7 @@ function Workspace({ session, toast }: { session: Session; toast: Toast }) {
         <MainPane />
         <Details />
       </div>
+      <Sticky />
       <DialogHost />
     </WCtx.Provider>
   )

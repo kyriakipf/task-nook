@@ -1,11 +1,11 @@
-import { Check, ChevronDown, ChevronRight, Clock, Inbox, LogOut, Menu, Moon, Pencil, Plus, Search, Sun, Trash2, WifiOff, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Clock, Inbox, LogOut, Menu, Moon, Pencil, Plus, Search, StickyNote, Sun, Trash2, Users, WifiOff, X } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { STATUS_LABEL } from '../lib/types'
 import type { Status } from '../lib/types'
 
 const ICONS = {
   right: ChevronRight, down: ChevronDown, plus: Plus, x: X, search: Search, moon: Moon, sun: Sun,
-  edit: Pencil, trash: Trash2, check: Check, menu: Menu, inbox: Inbox, clock: Clock, logout: LogOut, wifioff: WifiOff,
+  edit: Pencil, trash: Trash2, check: Check, menu: Menu, inbox: Inbox, clock: Clock, logout: LogOut, wifioff: WifiOff, note: StickyNote, users: Users,
 }
 export type IconName = keyof typeof ICONS
 
@@ -53,3 +53,17 @@ export function Logo({ size = 26 }: { size?: number }) {
     </svg>
   )
 }
+
+const AVATAR_COLORS = ['#7f9d7d', '#c58b82', '#7a98b5', '#b89a62', '#9a86b3', '#6fa3a0']
+
+/** Round initials badge. `color` comes from the person's stable position in the team list. */
+export function Avatar({ name, color, size }: { name?: string; color?: string; size?: number }) {
+  const px = size ? { width: size, height: size, fontSize: Math.round(size * 0.48) } : {}
+  if (!name) return <span className="av none" title="Unassigned" style={px} />
+  return (
+    <span className="av" title={name} style={{ background: color ?? AVATAR_COLORS[0], ...px }}>
+      {name[0].toUpperCase()}
+    </span>
+  )
+}
+export const colorAt = (i: number) => AVATAR_COLORS[((i % AVATAR_COLORS.length) + AVATAR_COLORS.length) % AVATAR_COLORS.length]

@@ -11,7 +11,9 @@ export const STATUS_LABEL = Object.fromEntries(STATUSES) as Record<Status, strin
 
 export interface Project {
   id: string
+  user_id: string
   name: string
+  is_personal: boolean
   created_at: string
   updated_at: string
 }
@@ -33,6 +35,7 @@ interface Item {
 }
 export interface Task extends Item {
   domain_id: string
+  assignee_id: string | null
 }
 export interface Subtask extends Item {
   task_id: string
@@ -42,4 +45,20 @@ export type Sel = { type: 'task' | 'sub'; id: string }
 export interface Scope {
   p: string | null
   d: string | null
+}
+
+export interface Profile {
+  id: string
+  email: string
+  name: string
+}
+export interface Member {
+  project_id: string
+  user_id: string
+}
+export interface Note {
+  project_id: string
+  user_id: string
+  text: string
+  updated_at: string
 }
