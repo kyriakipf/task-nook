@@ -1,4 +1,5 @@
 import { useW } from '../lib/ctx'
+import { toggleSidebarSmart } from '../lib/layout'
 import { STATUSES } from '../lib/types'
 import { TaskRow } from './Rows'
 import { NoteBtn } from './Notes'
@@ -191,7 +192,7 @@ export function MainPane() {
   return (
     <main className="main">
       <header className="top">
-        <button type="button" className="iconbtn menu" aria-label="Toggle sidebar" onClick={w.toggleSidebar}>
+        <button type="button" className="iconbtn menu" aria-label="Show or hide the sidebar" title="Show or hide the sidebar" onClick={() => toggleSidebarSmart(w.toggleSidebar)}>
           <Ic n="menu" s={16} />
         </button>
         <Crumbs />

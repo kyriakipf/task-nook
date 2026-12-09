@@ -1,5 +1,6 @@
 import { useW } from '../lib/ctx'
 import type { Project } from '../lib/types'
+import { useUpdater } from '../lib/update'
 import { Ic, Logo } from './ui'
 
 function ProjectItem({ p }: { p: Project }) {
@@ -60,6 +61,7 @@ function ProjectItem({ p }: { p: Project }) {
 export function Sidebar() {
   const w = useW()
   const { scope } = w
+  const up = useUpdater(w.toast)
   return (
     <aside className="sidebar" id="sidebar">
       <button type="button" className="brand" onClick={() => w.go()} aria-label="Task Nook, go to all tasks">
@@ -102,6 +104,10 @@ export function Sidebar() {
             <Ic n={w.theme === 'dark' ? 'sun' : 'moon'} s={16} />
           </button>
         </div>
+        <button type="button" className={`updbtn${up.available ? ' new' : ''}`} onClick={() => void up.onClick()} disabled={up.busy}>
+          <Ic n="refresh" s={13} />
+          {up.busy ? 'Checking…' : up.available ? 'Update available' : 'Update'}
+        </button>
         <div className="who">
           <span title={w.session.user.email ?? ''}>{w.session.user.email}</span>
           <button type="button" className="iconbtn" style={{ width: 22, height: 22 }} aria-label="Sign out" title="Sign out" onClick={w.signOut}>
