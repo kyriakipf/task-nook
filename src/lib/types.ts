@@ -34,7 +34,8 @@ interface Item {
   updated_at: string
 }
 export interface Task extends Item {
-  domain_id: string
+  domain_id: string | null
+  project_id: string
   assignee_id: string | null
 }
 export interface Subtask extends Item {
