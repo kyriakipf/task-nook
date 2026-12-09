@@ -1,0 +1,274 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { useW } from '../lib/ctx'
+import { STATUSES } from '../lib/types'
+import type { Status } from '../lib/types'
+
+function Modal(props: {
+  title: string
+  submit: string
+  danger?: boolean
+  text?: ReactNode
+  children?: ReactNode
+  onSubmit: () => Promise<string | null> | string | null
+}) {
+  const w = useW()
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (form.current?.contains(document.activeElement)) return
+    const el = form.current?.querySelector<HTMLElement>('[autofocus],input,select,textarea,.btn.primary,.btn.danger')
+    el?.focus()
+  }, [])
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setErr('')
+    const r = await props.onSubmit()
+    setBusy(false)
+    if (r) setErr(r)
+    else w.closeModal()
+  }
+  return (
+    <div
+      className="ov"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) w.closeModal()
+      }}
+    >
+      <form ref={form} className="modal" role="dialog" aria-modal="true" aria-label={props.title} noValidate onSubmit={submit}>
+        <h3>{props.title}</h3>
+        {props.text && <p className="mtext">{props.text}</p>}
+        {props.children}
+        <p className="err" role="alert">{err}</p>
+        <div className="mact">
+          <button type="button" className="btn ghost" onClick={w.closeModal}>Cancel</button>
+          <button type="submit" className={`btn ${props.danger ? 'danger' : 'primary'}`} disabled={busy}>{props.submit}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+const Field = ({ label, children }: { label: string; children: ReactNode }) => (
+  <label className="field">
+    <span>{label}</span>
+    {children}
+  </label>
+)
+
+function ProjectDialog() {
+  const w = useW()
+  const [name, setName] = useState('')
+  return (
+    <Modal
+      title="New project"
+      submit="Add project"
+      onSubmit={async () => {
+        const n = name.trim()
+        if (!n) return 'Give the project a name.'
+        if (w.data.projects.some((p) => p.name.toLowerCase() === n.toLowerCase())) return 'A project with that name already exists.'
+        const { id, error } = await w.addProject(n)
+        if (error) return error
+        w.toggleExpanded(id)
+        w.toast('Project added')
+        return null
+      }}
+    >
+      <Field label="Name">
+        <input value={name} maxLength={60} placeholder="e.g. QuentoIQ" autoComplete="off" onChange={(e) => setName(e.target.value)} />
+      </Field>
+    </Modal>
+  )
+}
+
+function DomainDialog({ projectId }: { projectId?: string }) {
+  const w = useW()
+  const [project, setProject] = useState(projectId ?? w.scope.p ?? w.data.projects[0]?.id ?? '')
+  const [name, setName] = useState('')
+  return (
+    <Modal
+      title="New domain"
+      submit="Add domain"
+      onSubmit={async () => {
+        const n = name.trim()
+        if (!project) return 'Create a project first.'
+        if (!n) return 'Give the domain a name.'
+        if (w.data.domains.some((d) => d.project_id === project && d.name.toLowerCase() === n.toLowerCase())) {
+          return 'This project already has a domain with that name.'
+        }
+        const { error } = await w.addDomain(project, n)
+        if (error) return error
+        if (!w.expanded[project]) w.toggleExpanded(project)
+        w.toast('Domain added')
+        return null
+      }}
+    >
+      <Field label="Project">
+        <select value={project} onChange={(e) => setProject(e.target.value)}>
+          {w.data.projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Name">
+        <input value={name} maxLength={60} placeholder="e.g. Onboarding Tracker" autoComplete="off" onChange={(e) => setName(e.target.value)} />
+      </Field>
+    </Modal>
+  )
+}
+
+function TaskDialog({ domainId }: { domainId?: string }) {
+  const w = useW()
+  const { projects, domains } = w.data
+  const d0 = domainId ? w.dom(domainId) : undefined
+  const initProject = d0?.project_id ?? w.scope.p ?? projects[0]?.id ?? ''
+  const [project, setProject] = useState(initProject)
+  const [domain, setDomain] = useState(d0 ? d0.id : (domains.find((d) => d.project_id === initProject)?.id ?? ''))
+  const [title, setTitle] = useState('')
+  const [status, setStatus] = useState<Status>('todo')
+  const [notes, setNotes] = useState('')
+  const doms = domains.filter((d) => d.project_id === project)
+  return (
+    <Modal
+      title="New task"
+      submit="Add task"
+      onSubmit={async () => {
+        if (!domain) return 'This project has no domains yet. Add a domain first.'
+        if (!title.trim()) return 'Give the task a title.'
+        const { id, error } = await w.addTask({ domain_id: domain, title: title.trim(), status, notes: notes.trim() })
+        if (error) return error
+        if (status === 'done' && !w.effDone) {
+          w.toast('Task added (hidden because done tasks are off)')
+        } else {
+          w.toast('Task added')
+          w.openItem({ type: 'task', id })
+        }
+        return null
+      }}
+    >
+      <Field label="Project">
+        <select
+          value={project}
+          onChange={(e) => {
+            setProject(e.target.value)
+            setDomain(domains.find((d) => d.project_id === e.target.value)?.id ?? '')
+          }}
+        >
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Domain">
+        <select value={domain} onChange={(e) => setDomain(e.target.value)}>
+          {doms.map((d) => (
+            <option key={d.id} value={d.id}>{d.name}</option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Title">
+        <input autoFocus value={title} maxLength={120} placeholder="What needs doing?" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label="Status">
+        <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+          {STATUSES.map(([k, l]) => (
+            <option key={k} value={k}>{l}</option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Notes (optional)">
+        <textarea style={{ minHeight: 56 }} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+    </Modal>
+  )
+}
+
+function SubDialog({ taskId }: { taskId: string }) {
+  const w = useW()
+  const task = w.data.tasks.find((t) => t.id === taskId)
+  const [title, setTitle] = useState('')
+  const [status, setStatus] = useState<Status>('todo')
+  return (
+    <Modal
+      title="New subtask"
+      submit="Add subtask"
+      text={task ? <>Under <b>{task.title}</b></> : undefined}
+      onSubmit={async () => {
+        if (!title.trim()) return 'Give the subtask a title.'
+        const { error } = await w.addSubtask(taskId, title.trim(), status)
+        if (error) return error
+        w.toast('Subtask added')
+        return null
+      }}
+    >
+      <Field label="Title">
+        <input value={title} maxLength={120} placeholder="Subtask title" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label="Status">
+        <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+          {STATUSES.map(([k, l]) => (
+            <option key={k} value={k}>{l}</option>
+          ))}
+        </select>
+      </Field>
+    </Modal>
+  )
+}
+
+function RenameDialog({ what, id }: { what: 'p' | 'd'; id: string }) {
+  const w = useW()
+  const current = what === 'p' ? w.proj(id) : w.dom(id)
+  const [name, setName] = useState(current?.name ?? '')
+  return (
+    <Modal
+      title={`Rename ${what === 'p' ? 'project' : 'domain'}`}
+      submit="Save"
+      onSubmit={async () => {
+        const n = name.trim()
+        if (!n) return 'The name can’t be empty.'
+        if (what === 'p') {
+          if (w.data.projects.some((p) => p.id !== id && p.name.toLowerCase() === n.toLowerCase())) return 'That name is already taken.'
+          const err = await w.renameProject(id, n)
+          if (err) return err
+        } else {
+          const d = w.dom(id)
+          if (d && w.data.domains.some((x) => x.id !== id && x.project_id === d.project_id && x.name.toLowerCase() === n.toLowerCase())) {
+            return 'That name is already taken in this project.'
+          }
+          const err = await w.renameDomain(id, n)
+          if (err) return err
+        }
+        w.toast('Renamed')
+        return null
+      }}
+    >
+      <Field label="Name">
+        <input value={name} maxLength={60} autoComplete="off" onFocus={(e) => e.currentTarget.select()} onChange={(e) => setName(e.target.value)} />
+      </Field>
+    </Modal>
+  )
+}
+
+export function DialogHost() {
+  const w = useW()
+  const m = w.modal
+  if (!m) return null
+  switch (m.kind) {
+    case 'project':
+      return <ProjectDialog />
+    case 'domain':
+      return <DomainDialog projectId={m.projectId} />
+    case 'task':
+      return <TaskDialog domainId={m.domainId} />
+    case 'sub':
+      return <SubDialog taskId={m.taskId} />
+    case 'rename':
+      return <RenameDialog what={m.what} id={m.id} />
+    case 'confirm':
+      return (
+        <Modal title={m.title} submit={m.label} danger text={<><b>{m.name}</b> {m.text}</>} onSubmit={m.onConfirm} />
+      )
+  }
+}
