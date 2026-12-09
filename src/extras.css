@@ -24,3 +24,10 @@ body.sb-collapsed .menu{display:grid}
 .rz.se::after{content:"";position:absolute;right:6px;bottom:6px;width:8px;height:8px;border-right:2px solid rgba(0,0,0,.25);border-bottom:2px solid rgba(0,0,0,.25)}
 .sthead.grab{cursor:grab;touch-action:none;margin:-6px -14px 4px;padding:8px 14px 6px;background:rgba(0,0,0,.05);border-radius:8px 8px 0 0}
 .sthead.grab:active{cursor:grabbing}
+
+.badgebtn{border:0;cursor:pointer;font-family:inherit}
+.badgebtn:hover{filter:brightness(.95);box-shadow:0 0 0 2px var(--border)}
+.stmenu{position:fixed;z-index:70;width:140px;padding:4px;background:var(--raised);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);animation:pop .12s}
+.stmenu button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border-radius:7px;font-size:12.5px;color:var(--text);text-align:left}
+.stmenu button:hover,.stmenu button.on{background:var(--hover,rgba(0,0,0,.06))}
+.stmenu i{width:10px;height:10px;border-radius:50%;display:inline-block}
