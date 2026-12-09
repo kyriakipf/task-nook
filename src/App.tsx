@@ -3,18 +3,21 @@ import type { Session } from '@supabase/supabase-js'
 import { Auth } from './components/Auth'
 import { DialogHost } from './components/Dialogs'
 import { Details } from './components/Details'
+import { GeneralNote } from './components/GeneralNote'
 import { MainPane } from './components/MainPane'
 import { Sticky } from './components/Notes'
 import { Sidebar } from './components/Sidebar'
 import { Logo } from './components/ui'
 import { WCtx } from './lib/ctx'
 import { useToasts } from './lib/hooks'
+import { useLiveSync } from './lib/live'
 import { isConfigured, supabase } from './lib/supabase'
 import { useWorkspace } from './lib/workspace'
 import type { Toast } from './lib/workspace'
 
 function Workspace({ session, toast }: { session: Session; toast: Toast }) {
   const w = useWorkspace(session, toast)
+  useLiveSync(w.reload, session.user.id)
   return (
     <WCtx.Provider value={w}>
       <div className="app">
@@ -23,6 +26,7 @@ function Workspace({ session, toast }: { session: Session; toast: Toast }) {
         <Details />
       </div>
       <Sticky />
+      <GeneralNote />
       <DialogHost />
     </WCtx.Provider>
   )
