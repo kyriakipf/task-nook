@@ -78,7 +78,13 @@ function Body({ s }: { s: Selected }) {
       w.toast('That project has no domains yet', 'warn')
       return
     }
-    if (!w.updateItem(ref, { domain_id: first.id })) w.toast(`Moved to ${w.proj(projectId)?.name} / ${first.name}`)
+    const patch: Parameters<typeof w.updateItem>[1] = { domain_id: first.id }
+    let extra = ''
+    if (s.type === 'task' && s.item.assignee_id && !w.memberIds(projectId).includes(s.item.assignee_id)) {
+      patch.assignee_id = w.me
+      extra = ' · assigned to you'
+    }
+    if (!w.updateItem(ref, patch)) w.toast(`Moved to ${w.proj(projectId)?.name} / ${first.name}${extra}`)
   }
   const moveDomain = (domainId: string) => {
     if (!w.updateItem(ref, { domain_id: domainId })) w.toast(`Moved to ${w.dom(domainId)?.name}`)
@@ -149,6 +155,23 @@ function Body({ s }: { s: Selected }) {
               </select>
             </label>
           </div>
+        )}
+        {s.type === 'task' && (
+          <label className="field">
+            <span>Assignee</span>
+            <select
+              value={s.item.assignee_id ?? ''}
+              onChange={(e) => {
+                const v = e.target.value || null
+                if (!w.updateItem(ref, { assignee_id: v })) w.toast(v ? `Assigned to ${w.person(v)?.name}` : 'Unassigned')
+              }}
+            >
+              <option value="">Unassigned</option>
+              {w.memberIds(s.project.id).map((id) => (
+                <option key={id} value={id}>{w.person(id)?.name}{id === w.me ? ' (you)' : ''}</option>
+              ))}
+            </select>
+          </label>
         )}
         <label className="field">
           <span>Blocked by / Waiting on</span>
