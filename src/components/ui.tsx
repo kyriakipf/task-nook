@@ -1,7 +1,9 @@
 import { Check, ChevronDown, ChevronRight, Clock, Inbox, LogOut, Menu, Moon, ListPlus, PanelLeftClose, Pencil, Plus, RefreshCw, Search, StickyNote, Sun, Trash2, Users, WifiOff, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { STATUS_LABEL } from '../lib/types'
-import type { Status } from '../lib/types'
+import { useW } from '../lib/ctx'
+import { STATUS_LABEL, STATUSES } from '../lib/types'
+import type { Sel, Status } from '../lib/types'
 
 const ICONS = {
   right: ChevronRight, down: ChevronDown, plus: Plus, x: X, search: Search, moon: Moon, sun: Sun,
@@ -34,7 +36,7 @@ export function Checkbox({ checked, label, onToggle }: { checked: boolean; label
   )
 }
 
-export const Badge = ({ status }: { status: Status }) => <span className={`badge b-${status}`}>{STATUS_LABEL[status]}</span>
+export const BadgeStatic = ({ status }: { status: Status }) => <span className={`badge b-${status}`}>{STATUS_LABEL[status]}</span>
 
 export const rowKey = (fn: () => void) => (e: KeyboardEvent<HTMLElement>) => {
   if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -67,3 +69,56 @@ export function Avatar({ name, color, size }: { name?: string; color?: string; s
   )
 }
 export const colorAt = (i: number) => AVATAR_COLORS[((i % AVATAR_COLORS.length) + AVATAR_COLORS.length) % AVATAR_COLORS.length]
+
+export function Badge({ status, sel }: { status: Status; sel?: Sel }) {
+  const w = useW()
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!pos) return
+    const close = () => setPos(null)
+    const key = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('mousedown', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('mousedown', close)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('keydown', key)
+    }
+  }, [pos])
+  if (!sel) return <BadgeStatic status={status} />
+  return (
+    <>
+      <button
+        type="button"
+        className={`badge b-${status} badgebtn`}
+        title="Change status"
+        onClick={(e) => {
+          e.stopPropagation()
+          const r = e.currentTarget.getBoundingClientRect()
+          setPos({ x: Math.max(8, Math.min(r.right - 140, window.innerWidth - 148)), y: Math.min(r.bottom + 4, window.innerHeight - 190) })
+        }}
+      >
+        {STATUS_LABEL[status]}
+      </button>
+      {pos && (
+        <div className="stmenu" style={{ left: pos.x, top: pos.y }} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+          {STATUSES.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              className={k === status ? 'on' : ''}
+              onClick={() => {
+                setPos(null)
+                if (k !== status) w.setStatus(sel, k)
+              }}
+            >
+              <i className={`b-${k}`} />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}

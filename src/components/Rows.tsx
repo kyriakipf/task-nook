@@ -44,7 +44,7 @@ export function SubRow({ s }: { s: Subtask }) {
         <span className="ttl">{s.title}</span>
         <Meta item={s} />
       </span>
-      <Badge status={s.status} />
+      <Badge status={s.status} sel={{ type: 'sub', id: s.id }} />
     </div>
   )
 }
@@ -106,7 +106,7 @@ export function TaskRow({ t }: { t: Task }) {
           <Ic n="plus" s={13} />
         </button>
         <Avatar name={w.person(t.assignee_id)?.name} color={w.colorOf(t.assignee_id)} />
-        <Badge status={t.status} />
+        <Badge status={t.status} sel={{ type: 'task', id: t.id }} />
       </div>
       {vis.length > 0 && !col && (
         <div className="subs">
