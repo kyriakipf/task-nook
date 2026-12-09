@@ -19,12 +19,13 @@ export type ModalSpec =
   | { kind: 'confirm'; title: string; name: string; text: string; label: string; onConfirm: () => Promise<string | null> }
 
 export type Selected =
-  | { type: 'task'; item: Task; domain: Domain; project: Project }
+  | { type: 'task'; item: Task; domain: Domain | undefined; project: Project }
   | { type: 'sub'; item: Subtask; parent: Task }
 
 export interface Group {
   project: Project
-  domain: Domain
+  /** null = tasks that sit directly in the project, without a domain */
+  domain: Domain | null
   tasks: Task[]
 }
 
@@ -145,9 +146,9 @@ export function useWorkspace(session: Session, toast: Toast) {
     if (!sel) return null
     if (sel.type === 'task') {
       const item = data.tasks.find((t) => t.id === sel.id)
-      const domain = item && domMap.get(item.domain_id)
-      const project = domain && projMap.get(domain.project_id)
-      return item && domain && project ? { type: 'task', item, domain, project } : null
+      const domain = item?.domain_id ? domMap.get(item.domain_id) : undefined
+      const project = item && projMap.get(item.project_id)
+      return item && project ? { type: 'task', item, domain, project } : null
     }
     const item = data.subtasks.find((s) => s.id === sel.id)
     const parent = item && data.tasks.find((t) => t.id === item.task_id)
@@ -169,14 +170,15 @@ export function useWorkspace(session: Session, toast: Toast) {
     const out: Group[] = []
     let count = 0
     for (const project of data.projects) {
-      for (const domain of data.domains.filter((d) => d.project_id === project.id)) {
-        if (scope.d && domain.id !== scope.d) continue
+      const doms: (Domain | null)[] = [...data.domains.filter((d) => d.project_id === project.id), null]
+      for (const domain of doms) {
+        if (scope.d && domain?.id !== scope.d) continue
         if (scope.p && project.id !== scope.p) continue
         if (!scope.p && fProject !== 'all' && project.id !== fProject) continue
-        if (scope.p && !scope.d && fDomain !== 'all' && domain.id !== fDomain) continue
+        if (scope.p && !scope.d && fDomain !== 'all' && (fDomain === 'none' ? domain !== null : domain?.id !== fDomain)) continue
         const tasks = data.tasks
           .filter((t) => {
-            if (t.domain_id !== domain.id) return false
+            if (t.project_id !== project.id || t.domain_id !== (domain?.id ?? null)) return false
             if (t.status === 'done' && !effDone) return false
             if (fAssignee !== 'all') {
               const want = fAssignee === 'me' ? me : fAssignee === 'none' ? null : fAssignee
@@ -185,7 +187,7 @@ export function useWorkspace(session: Session, toast: Toast) {
             const subs = (subsByTask.get(t.id) ?? []).filter((s) => effDone || s.status !== 'done')
             if (fStatus !== 'all' && t.status !== fStatus && !subs.some((s) => s.status === fStatus)) return false
             if (query) {
-              const hay = [t.title, t.notes, t.waiting_on, project.name, domain.name, profMap.get(t.assignee_id ?? '')?.name ?? '']
+              const hay = [t.title, t.notes, t.waiting_on, project.name, domain?.name ?? '', profMap.get(t.assignee_id ?? '')?.name ?? '']
               for (const s of subs) hay.push(s.title, s.notes, s.waiting_on)
               if (!hay.join('\n').toLowerCase().includes(query)) return false
             }
@@ -206,12 +208,11 @@ export function useWorkspace(session: Session, toast: Toast) {
     const byDomain: Record<string, number> = {}
     for (const t of data.tasks) {
       if (t.status === 'done') continue
-      byDomain[t.domain_id] = (byDomain[t.domain_id] ?? 0) + 1
-      const d = domMap.get(t.domain_id)
-      if (d) byProject[d.project_id] = (byProject[d.project_id] ?? 0) + 1
+      if (t.domain_id) byDomain[t.domain_id] = (byDomain[t.domain_id] ?? 0) + 1
+      byProject[t.project_id] = (byProject[t.project_id] ?? 0) + 1
     }
     return { byProject, byDomain }
-  }, [data.tasks, domMap])
+  }, [data.tasks])
 
   /* ---------- item helpers ---------- */
   const report = (err: string | null) => {
@@ -236,7 +237,7 @@ export function useWorkspace(session: Session, toast: Toast) {
       const p = projMap.get(id)
       if (!p) return
       const ds = data.domains.filter((d) => d.project_id === id)
-      const n = data.tasks.filter((t) => ds.some((d) => d.id === t.domain_id)).length
+      const n = data.tasks.filter((t) => t.project_id === id).length
       setModal({
         kind: 'confirm', title: 'Delete project?', name: p.name, label: 'Delete',
         text: `will be deleted together with its ${plural(ds.length, 'domain')} and ${plural(n, 'task')} (and their subtasks). This can’t be undone.`,

@@ -55,6 +55,7 @@ function Toolbar() {
       {scope.p && !scope.d && (
         <select aria-label="Filter by domain" value={w.fDomain} onChange={(e) => w.setFDomain(e.target.value)}>
           <option value="all">All domains</option>
+          <option value="none">No domain</option>
           {w.data.domains.filter((x) => x.project_id === scope.p).map((x) => (
             <option key={x.id} value={x.id}>{x.name}</option>
           ))}
@@ -132,16 +133,20 @@ function List() {
   return (
     <div className="list">
       {w.groups.map((g) => (
-        <section className="group" key={g.domain.id}>
+        <section className="group" key={g.domain?.id ?? `p-${g.project.id}`}>
           {!scope.d && (
             <div className="ghead">
               {!scope.p && (
                 <>
                   <button type="button" className="gl pj" onClick={() => w.go(g.project.id)}>{g.project.name}</button>
-                  <span>·</span>
+                  {g.domain && <span>·</span>}
                 </>
               )}
-              <button type="button" className="gl" onClick={() => w.go(null, g.domain.id)}>{g.domain.name}</button>
+              {g.domain ? (
+                <button type="button" className="gl" onClick={() => w.go(null, g.domain!.id)}>{g.domain.name}</button>
+              ) : scope.p ? (
+                <span className="gl" style={{ cursor: 'default' }}>No domain</span>
+              ) : null}
               <NoteBtn projectId={g.project.id} name={g.project.name} />
             </div>
           )}
