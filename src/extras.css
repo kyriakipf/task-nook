@@ -15,7 +15,7 @@ body.sb-collapsed .menu{display:grid}
 [data-theme=dark] .fab{background:#6a5a20;color:#f6e7a8}
 .fab .ndot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#d1583a;box-shadow:0 0 0 2px #f5d96b}
 .fab.has .ndot{display:block}
-.sticky.big{z-index:44;padding:6px 14px 10px;box-shadow:0 2px 4px rgba(80,65,30,.12),0 18px 38px rgba(120,90,10,.26);border-radius:8px 8px 22px 8px}
+.sticky.big{z-index:55;padding:6px 14px 10px;box-shadow:0 2px 4px rgba(80,65,30,.12),0 18px 38px rgba(120,90,10,.26);border-radius:8px 8px 22px 8px}
 .sticky.big{display:flex;flex-direction:column;min-width:260px;min-height:220px}
 .sticky.big textarea{flex:1;height:auto;min-height:0;resize:none;font-size:14px;line-height:1.6}
 .rz{position:absolute;width:16px;height:16px;z-index:2;touch-action:none}
