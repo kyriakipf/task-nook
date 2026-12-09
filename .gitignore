@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.local
+public/pwa-*.png
+public/maskable-*.png
+public/apple-touch-icon.png
+dev-dist
