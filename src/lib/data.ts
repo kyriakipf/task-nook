@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
-import type { Domain, Project, Status, Subtask, Task } from './types'
+import type { Domain, Member, Note, Profile, Project, Status, Subtask, Task } from './types'
 
 export interface DataState {
   projects: Project[]
   domains: Domain[]
   tasks: Task[]
   subtasks: Subtask[]
+  profiles: Profile[]
+  members: Member[]
+  notes: Note[]
 }
-const EMPTY: DataState = { projects: [], domains: [], tasks: [], subtasks: [] }
+const EMPTY: DataState = { projects: [], domains: [], tasks: [], subtasks: [], profiles: [], members: [], notes: [] }
 
 type Notify = (msg: string, kind?: 'warn') => void
 type DbResult = PromiseLike<{ error: { message: string } | null }>
 type ItemPatch = Partial<{ title: string; status: Status; notes: string; waiting_on: string }>
-export type TaskPatch = ItemPatch & { domain_id?: string }
+export type TaskPatch = ItemPatch & { domain_id?: string; assignee_id?: string | null }
 export interface WriteOpts {
   /** Debounce the database write (ms). The screen updates immediately either way. */
   delay?: number
@@ -45,6 +48,7 @@ export function useData(userId: string, notify: Notify) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const ref = useRef<DataState>(data)
   const pending = useRef(new Map<string, { patch: Record<string, unknown>; timer: number }>())
+  const pendingNotes = useRef(new Map<string, { text: string; timer: number; done?: (e: string | null) => void }>())
 
   const apply = useCallback((fn: (d: DataState) => DataState) => {
     const next = fn(ref.current)
@@ -54,13 +58,16 @@ export function useData(userId: string, notify: Notify) {
 
   const reload = useCallback(async () => {
     setLoading(true)
-    const [p, d, t, s] = await Promise.all([
+    const [p, d, t, s, pr, m, n] = await Promise.all([
       supabase.from('projects').select('*').order('created_at'),
       supabase.from('domains').select('*').order('created_at'),
       supabase.from('tasks').select('*').order('created_at'),
       supabase.from('subtasks').select('*').order('created_at'),
+      supabase.from('profiles').select('*').order('email'),
+      supabase.from('project_members').select('project_id,user_id'),
+      supabase.from('project_notes').select('*'),
     ])
-    const err = p.error || d.error || t.error || s.error
+    const err = p.error || d.error || t.error || s.error || pr.error || m.error || n.error
     if (err) {
       setLoadError(err.message)
     } else {
@@ -70,6 +77,9 @@ export function useData(userId: string, notify: Notify) {
         domains: (d.data ?? []) as Domain[],
         tasks: (t.data ?? []) as Task[],
         subtasks: (s.data ?? []) as Subtask[],
+        profiles: (pr.data ?? []) as Profile[],
+        members: (m.data ?? []) as Member[],
+        notes: (n.data ?? []) as Note[],
       }
       ref.current = next
       setData(next)
@@ -81,6 +91,15 @@ export function useData(userId: string, notify: Notify) {
   useEffect(() => {
     void reload()
   }, [userId, reload])
+
+  // Pick up teammates' changes when coming back to the app.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine && pending.current.size === 0 && !pendingNotes.current.size) void reload()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [reload])
 
   // Run a database call; on failure, put the screen back in line with the server.
   const db = useCallback(
@@ -125,7 +144,11 @@ export function useData(userId: string, notify: Notify) {
     if (g) return { id: '', error: g }
     const id = newId()
     const ts = nowIso()
-    apply((d) => ({ ...d, projects: [...d.projects, { id, name, created_at: ts, updated_at: ts }] }))
+    apply((d) => ({
+      ...d,
+      projects: [...d.projects, { id, user_id: userId, name, is_personal: false, created_at: ts, updated_at: ts }],
+      members: [...d.members, { project_id: id, user_id: userId }],
+    }))
     return { id, error: await db(supabase.from('projects').insert({ id, name })) }
   }
   const renameProject = async (id: string, name: string) => {
@@ -141,6 +164,9 @@ export function useData(userId: string, notify: Notify) {
       const doms = new Set(d.domains.filter((x) => x.project_id === id).map((x) => x.id))
       const tasks = new Set(d.tasks.filter((t) => doms.has(t.domain_id)).map((t) => t.id))
       return {
+        ...d,
+        members: d.members.filter((m) => m.project_id !== id),
+        notes: d.notes.filter((n) => n.project_id !== id),
         projects: d.projects.filter((p) => p.id !== id),
         domains: d.domains.filter((x) => x.project_id !== id),
         tasks: d.tasks.filter((t) => !tasks.has(t.id)),
@@ -148,6 +174,65 @@ export function useData(userId: string, notify: Notify) {
       }
     })
     return db(supabase.from('projects').delete().eq('id', id))
+  }
+  /** Creator only. Removing someone unassigns their tasks in the project (a database trigger does the same). */
+  const setMembers = async (project_id: string, userIds: string[]) => {
+    const g = guard()
+    if (g) return g
+    const current = ref.current.members.filter((m) => m.project_id === project_id).map((m) => m.user_id)
+    const add = userIds.filter((u) => !current.includes(u))
+    const remove = current.filter((u) => !userIds.includes(u))
+    if (!add.length && !remove.length) return null
+    apply((d) => {
+      const doms = new Set(d.domains.filter((x) => x.project_id === project_id).map((x) => x.id))
+      return {
+        ...d,
+        members: [
+          ...d.members.filter((m) => m.project_id !== project_id || !remove.includes(m.user_id)),
+          ...add.map((user_id) => ({ project_id, user_id })),
+        ],
+        tasks: d.tasks.map((t) => (doms.has(t.domain_id) && t.assignee_id && remove.includes(t.assignee_id) ? { ...t, assignee_id: null } : t)),
+      }
+    })
+    if (remove.length) {
+      const e = await db(supabase.from('project_members').delete().eq('project_id', project_id).in('user_id', remove))
+      if (e) return e
+    }
+    if (add.length) return db(supabase.from('project_members').insert(add.map((user_id) => ({ project_id, user_id }))))
+    return null
+  }
+
+  /* ---------- notes (one per person per project; teammates can read) ---------- */
+  const flushNote = useCallback(
+    async (pid: string) => {
+      const cur = pendingNotes.current.get(pid)
+      if (!cur) return
+      window.clearTimeout(cur.timer)
+      pendingNotes.current.delete(pid)
+      const text = cur.text
+      const op = text.trim()
+        ? supabase.from('project_notes').upsert({ project_id: pid, user_id: userId, text, updated_at: nowIso() })
+        : supabase.from('project_notes').delete().eq('project_id', pid).eq('user_id', userId)
+      const error = await db(op)
+      cur.done?.(error)
+      if (error) notify(error, 'warn')
+    },
+    [db, notify, userId],
+  )
+  const saveNote = (pid: string, text: string, done?: (e: string | null) => void): string | null => {
+    const g = guard()
+    if (g) return g
+    apply((d) => {
+      const rest = d.notes.filter((n) => !(n.project_id === pid && n.user_id === userId))
+      return { ...d, notes: text.trim() ? [...rest, { project_id: pid, user_id: userId, text, updated_at: nowIso() }] : rest }
+    })
+    const cur = pendingNotes.current.get(pid)
+    if (cur) window.clearTimeout(cur.timer)
+    pendingNotes.current.set(pid, { text, done, timer: window.setTimeout(() => void flushNote(pid), 500) })
+    return null
+  }
+  const flushNotes = () => {
+    for (const pid of [...pendingNotes.current.keys()]) void flushNote(pid)
   }
 
   /* ---------- domains ---------- */
@@ -181,7 +266,7 @@ export function useData(userId: string, notify: Notify) {
   }
 
   /* ---------- tasks ---------- */
-  const addTask = async (v: { domain_id: string; title: string; status: Status; notes: string }): Promise<Created> => {
+  const addTask = async (v: { domain_id: string; title: string; status: Status; notes: string; assignee_id: string | null }): Promise<Created> => {
     const g = guard()
     if (g) return { id: '', error: g }
     const id = newId()
@@ -262,7 +347,7 @@ export function useData(userId: string, notify: Notify) {
     loadError,
     reload,
     actions: {
-      addProject, renameProject, deleteProject,
+      addProject, renameProject, deleteProject, setMembers, saveNote, flushNotes,
       addDomain, renameDomain, deleteDomain,
       addTask, updateTask, deleteTask,
       addSubtask, updateSubtask, deleteSubtask,
