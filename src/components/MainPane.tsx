@@ -1,7 +1,8 @@
 import { useW } from '../lib/ctx'
 import { STATUSES } from '../lib/types'
 import { TaskRow } from './Rows'
-import { Ic } from './ui'
+import { NoteBtn } from './Notes'
+import { Avatar, Ic } from './ui'
 
 function Crumbs() {
   const w = useW()
@@ -34,6 +35,9 @@ function Toolbar() {
   const p = scope.p ? w.proj(scope.p) : undefined
   const d = scope.d ? w.dom(scope.d) : undefined
   const place = d ? d.name : p ? p.name : 'everything'
+  const pids = p ? [p.id] : w.data.projects.map((x) => x.id)
+  const ids = new Set(pids.flatMap((id) => w.memberIds(id)))
+  const assignees = w.data.profiles.filter((u) => ids.has(u.id))
   return (
     <div className="toolbar">
       <div className="search">
@@ -56,6 +60,14 @@ function Toolbar() {
           ))}
         </select>
       )}
+      <select aria-label="Filter by assignee" value={w.fAssignee} onChange={(e) => w.setFAssignee(e.target.value)}>
+        <option value="all">All assignees</option>
+        <option value="me">Me</option>
+        {assignees.filter((u) => u.id !== w.me).map((u) => (
+          <option key={u.id} value={u.id}>{u.name}</option>
+        ))}
+        <option value="none">Unassigned</option>
+      </select>
       <select aria-label="Filter by status" value={w.fStatus} onChange={(e) => w.setFStatus(e.target.value)}>
         <option value="all">All statuses</option>
         {STATUSES.map(([k, l]) => (
@@ -91,7 +103,7 @@ function List() {
     )
   }
   if (!w.groups.length) {
-    const filtered = w.q.trim() || w.fStatus !== 'all' || w.fProject !== 'all' || w.fDomain !== 'all'
+    const filtered = w.q.trim() || w.fStatus !== 'all' || w.fProject !== 'all' || w.fDomain !== 'all' || w.fAssignee !== 'all'
     const noProjects = w.data.projects.length === 0
     return (
       <div className="list">
@@ -130,6 +142,7 @@ function List() {
                 </>
               )}
               <button type="button" className="gl" onClick={() => w.go(null, g.domain.id)}>{g.domain.name}</button>
+              <NoteBtn projectId={g.project.id} name={g.project.name} />
             </div>
           )}
           {g.tasks.map((t) => (
@@ -138,6 +151,33 @@ function List() {
         </section>
       ))}
     </div>
+  )
+}
+
+function TopTools() {
+  const w = useW()
+  const p = w.scope.p ? w.proj(w.scope.p) : undefined
+  if (!p) return null
+  const ids = w.memberIds(p.id)
+  const owner = w.isOwner(p)
+  return (
+    <>
+      {!p.is_personal && (
+        <button
+          type="button"
+          className="avstack"
+          title={owner ? 'Manage who is on this project' : 'Who is on this project'}
+          aria-label={`${owner ? 'Manage who is on this project' : 'Who is on this project'} (${ids.length} people)`}
+          onClick={() => w.openModal({ kind: 'members', projectId: p.id })}
+        >
+          {ids.map((id) => (
+            <Avatar key={id} name={w.person(id)?.name} color={w.colorOf(id)} />
+          ))}
+          {owner && <span className="av plus">+</span>}
+        </button>
+      )}
+      {w.scope.d && <NoteBtn projectId={p.id} name={p.name} />}
+    </>
   )
 }
 
@@ -151,6 +191,7 @@ export function MainPane() {
         </button>
         <Crumbs />
         <span className="count">{w.total ? `${w.total} task${w.total > 1 ? 's' : ''}` : ''}</span>
+        <TopTools />
         <button type="button" className="btn primary" onClick={() => w.openModal({ kind: 'task', domainId: w.scope.d ?? undefined })}>
           <Ic n="plus" />
           Task

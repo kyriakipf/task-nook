@@ -1,6 +1,6 @@
 import { useW } from '../lib/ctx'
 import type { Subtask, Task } from '../lib/types'
-import { Badge, Checkbox, Ic, rowKey } from './ui'
+import { Avatar, Badge, Checkbox, Ic, rowKey } from './ui'
 
 function Meta({ item }: { item: { waiting_on: string; notes: string } }) {
   const w = item.waiting_on.trim()
@@ -105,6 +105,7 @@ export function TaskRow({ t }: { t: Task }) {
         >
           <Ic n="plus" s={13} />
         </button>
+        <Avatar name={w.person(t.assignee_id)?.name} color={w.colorOf(t.assignee_id)} />
         <Badge status={t.status} />
       </div>
       {vis.length > 0 && !col && (
