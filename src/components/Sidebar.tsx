@@ -1,5 +1,6 @@
 import { useW } from '../lib/ctx'
 import type { Project } from '../lib/types'
+import { toggleSidebarSmart } from '../lib/layout'
 import { useUpdater } from '../lib/update'
 import { Ic, Logo } from './ui'
 
@@ -18,6 +19,9 @@ function ProjectItem({ p }: { p: Project }) {
         <button type="button" className="nm" onClick={() => w.go(p.id)}>{p.name}</button>
         <span className="cnt">{openCounts.byProject[p.id] ?? 0}</span>
         <span className="acts">
+          <button type="button" title="Add task" aria-label={`Add task to ${p.name}`} onClick={() => w.openModal({ kind: 'task', projectId: p.id })}>
+            <Ic n="addtask" s={13} />
+          </button>
           <button type="button" title="Add domain" aria-label={`Add domain to ${p.name}`} onClick={() => w.openModal({ kind: 'domain', projectId: p.id })}>
             <Ic n="plus" s={13} />
           </button>
@@ -41,16 +45,21 @@ function ProjectItem({ p }: { p: Project }) {
           <div key={d.id} className={`nav-item dom${scope.d === d.id ? ' active' : ''}`}>
             <button type="button" className="nm" onClick={() => w.go(null, d.id)}>{d.name}</button>
             <span className="cnt">{openCounts.byDomain[d.id] ?? 0}</span>
-            {(own || p.is_personal) && (
-              <span className="acts">
+            <span className="acts">
+              <button type="button" title="Add task" aria-label={`Add task to ${d.name}`} onClick={() => w.openModal({ kind: 'task', domainId: d.id })}>
+                <Ic n="addtask" s={13} />
+              </button>
+              {(own || p.is_personal) && (
+                <>
                 <button type="button" title="Rename" aria-label={`Rename ${d.name}`} onClick={() => w.openModal({ kind: 'rename', what: 'd', id: d.id })}>
                   <Ic n="edit" s={13} />
                 </button>
                 <button type="button" title="Delete" aria-label={`Delete ${d.name}`} onClick={() => w.confirmDelete('d', d.id)}>
                   <Ic n="trash" s={13} />
                 </button>
-              </span>
-            )}
+                </>
+              )}
+            </span>
           </div>
         ))}
       {open && !ds.length && <div className="nav-empty">No domains yet</div>}
@@ -67,6 +76,9 @@ export function Sidebar() {
       <button type="button" className="brand" onClick={() => w.go()} aria-label="Task Nook, go to all tasks">
         <Logo />
         <span>Task Nook</span>
+      </button>
+      <button type="button" className="iconbtn sbclose" aria-label="Hide the sidebar" title="Hide the sidebar" onClick={() => toggleSidebarSmart(w.toggleSidebar)}>
+        <Ic n="panelclose" s={16} />
       </button>
       {w.personal && (
         <>

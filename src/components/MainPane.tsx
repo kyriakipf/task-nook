@@ -148,7 +148,16 @@ function List() {
               ) : scope.p ? (
                 <span className="gl" style={{ cursor: 'default' }}>No domain</span>
               ) : null}
-              <NoteBtn projectId={g.project.id} name={g.project.name} />
+              <button
+                type="button"
+                className="notebtn"
+                title="Add a task here"
+                aria-label="Add a task here"
+                onClick={() => w.openModal({ kind: 'task', domainId: g.domain?.id, projectId: g.project.id })}
+              >
+                <Ic n="addtask" s={14} />
+              </button>
+              <NoteBtn scopeId={g.domain?.id ?? g.project.id} projectId={g.project.id} name={g.domain?.name ?? g.project.name} />
             </div>
           )}
           {g.tasks.map((t) => (
@@ -182,7 +191,7 @@ function TopTools() {
           {owner && <span className="av plus">+</span>}
         </button>
       )}
-      {w.scope.d && <NoteBtn projectId={p.id} name={p.name} />}
+      {w.scope.d && <NoteBtn scopeId={w.scope.d} projectId={p.id} name={w.dom(w.scope.d)?.name ?? p.name} />}
     </>
   )
 }

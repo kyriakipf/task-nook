@@ -7,16 +7,17 @@ function fmt(iso: string) {
 }
 
 /** The small note button at the end of a project's group row. A dot means your note has text. */
-export function NoteBtn({ projectId, name }: { projectId: string; name: string }) {
+/** `scopeId` is the domain's id, or the project's id for tasks without a domain. */
+export function NoteBtn({ scopeId, projectId, name }: { scopeId: string; projectId: string; name: string }) {
   const w = useW()
-  const has = !!w.myNote(projectId)?.text.trim()
+  const has = !!w.myNote(scopeId)?.text.trim()
   return (
     <button
       type="button"
       className={`notebtn${has ? ' has' : ''}`}
       title={`${has ? 'Open your note' : 'Add a note'} · ${name}`}
       aria-label={`Your note for ${name}${has ? ' (has content)' : ''}`}
-      onClick={(e) => (w.noteOpen?.pid === projectId ? w.closeNote() : w.openNote(projectId, e.currentTarget))}
+      onClick={(e) => (w.noteOpen?.pid === scopeId ? w.closeNote() : w.openNote(scopeId, projectId, name, e.currentTarget))}
     >
       <Ic n="note" s={14} />
       <i className="ndot" />
@@ -28,12 +29,12 @@ export function Sticky() {
   const w = useW()
   const open = w.noteOpen
   if (!open) return null
-  return <StickyInner key={open.pid} pid={open.pid} rect={open.rect} />
+  return <StickyInner key={open.pid} pid={open.pid} projectId={open.projectId} label={open.label} rect={open.rect} />
 }
 
-function StickyInner({ pid, rect }: { pid: string; rect: DOMRect }) {
+function StickyInner({ pid, projectId, label, rect }: { pid: string; projectId: string; label: string; rect: DOMRect }) {
   const w = useW()
-  const project = w.proj(pid)
+  const project = { name: label }
   const box = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const mine = w.myNote(pid)
@@ -41,8 +42,8 @@ function StickyInner({ pid, rect }: { pid: string; rect: DOMRect }) {
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [confirmClear, setConfirmClear] = useState(false)
   const fade = useRef<number | undefined>(undefined)
-  const team = w.memberIds(pid).length > 1
-  const others = w.data.notes.filter((n) => n.project_id === pid && n.user_id !== w.me && n.text.trim())
+  const team = w.memberIds(projectId).length > 1
+  const others = w.data.notes.filter((n) => n.scope_id === pid && n.user_id !== w.me && n.text.trim())
 
   const place = () => {
     const el = box.current
@@ -74,7 +75,7 @@ function StickyInner({ pid, rect }: { pid: string; rect: DOMRect }) {
     setText(v)
     setState('saving')
     window.clearTimeout(fade.current)
-    const err = w.saveNote(pid, v, (e) => {
+    const err = w.saveNote(pid, projectId, v, (e) => {
       if (e) return setState('idle')
       setState('saved')
       fade.current = window.setTimeout(() => setState('idle'), 1800)

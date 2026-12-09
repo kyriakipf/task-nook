@@ -60,6 +60,7 @@ export function GeneralNote() {
   const fade = useRef<number | undefined>(undefined)
   const drag = useRef<{ dx: number; dy: number } | null>(null)
   const has = note.text.trim().length > 0
+  const [confirmClear, setConfirmClear] = useState(false)
 
   useEffect(() => {
     try {
@@ -198,6 +199,23 @@ export function GeneralNote() {
           />
           <div className="stfoot">
             <span className="stmeta">Private · drag the top bar to move, the corners to resize</span>
+            {has && (
+              <button
+                type="button"
+                className={`stclear${confirmClear ? ' confirm' : ''}`}
+                onClick={() => {
+                  if (!confirmClear) {
+                    setConfirmClear(true)
+                    window.setTimeout(() => setConfirmClear(false), 3000)
+                    return
+                  }
+                  setConfirmClear(false)
+                  write('')
+                }}
+              >
+                {confirmClear ? 'Click again to clear' : 'Clear'}
+              </button>
+            )}
           </div>
           {['nw', 'ne', 'sw', 'se'].map((c) => (
             <div

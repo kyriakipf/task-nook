@@ -73,7 +73,7 @@ function ProjectDialog() {
         const { id, error } = await w.addProject(n)
         if (error) return error
         w.toggleExpanded(id)
-        w.toast('Project added. Use the people button to add coworkers.')
+        w.toast('Project added')
         return null
       }}
     >
@@ -168,7 +168,7 @@ function DomainPicker(props: {
           if (e.key === 'Enter') {
             e.preventDefault()
             if (!open) return
-            if (matches.length) pick(matches[0].id)
+            if (matches.length && !(canCreate && !matches.length)) pick(matches[0].id)
             else if (canCreate) create()
             else pick('')
           } else if (e.key === 'Escape' && open) {
@@ -201,11 +201,11 @@ function DomainPicker(props: {
   )
 }
 
-function TaskDialog({ domainId }: { domainId?: string }) {
+function TaskDialog({ domainId, projectId }: { domainId?: string; projectId?: string }) {
   const w = useW()
   const { projects, domains } = w.data
   const d0 = domainId ? w.dom(domainId) : undefined
-  const initProject = d0?.project_id ?? w.scope.p ?? projects[0]?.id ?? ''
+  const initProject = d0?.project_id ?? projectId ?? w.scope.p ?? projects[0]?.id ?? ''
   const [project, setProject] = useState(initProject)
   const [domain, setDomain] = useState(d0 ? d0.id : '')
   const [newDomain, setNewDomain] = useState('')
@@ -422,7 +422,7 @@ export function DialogHost() {
     case 'domain':
       return <DomainDialog projectId={m.projectId} />
     case 'task':
-      return <TaskDialog domainId={m.domainId} />
+      return <TaskDialog domainId={m.domainId} projectId={m.projectId} />
     case 'sub':
       return <SubDialog taskId={m.taskId} />
     case 'members':

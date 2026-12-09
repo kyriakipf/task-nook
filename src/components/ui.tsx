@@ -1,11 +1,11 @@
-import { Check, ChevronDown, ChevronRight, Clock, Inbox, LogOut, Menu, Moon, Pencil, Plus, RefreshCw, Search, StickyNote, Sun, Trash2, Users, WifiOff, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Clock, Inbox, LogOut, Menu, Moon, ListPlus, PanelLeftClose, Pencil, Plus, RefreshCw, Search, StickyNote, Sun, Trash2, Users, WifiOff, X } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { STATUS_LABEL } from '../lib/types'
 import type { Status } from '../lib/types'
 
 const ICONS = {
   right: ChevronRight, down: ChevronDown, plus: Plus, x: X, search: Search, moon: Moon, sun: Sun,
-  edit: Pencil, trash: Trash2, check: Check, menu: Menu, inbox: Inbox, clock: Clock, logout: LogOut, wifioff: WifiOff, note: StickyNote, users: Users, refresh: RefreshCw,
+  edit: Pencil, trash: Trash2, check: Check, menu: Menu, inbox: Inbox, clock: Clock, logout: LogOut, wifioff: WifiOff, note: StickyNote, users: Users, refresh: RefreshCw, addtask: ListPlus, panelclose: PanelLeftClose,
 }
 export type IconName = keyof typeof ICONS
 
