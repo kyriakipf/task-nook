@@ -1,5 +1,10 @@
 /* sidebar toggle, update button, general note */
-.menu{display:grid}
+.menu{display:none}
+@media (max-width:900px){.menu{display:grid}}
+body.sb-collapsed .menu{display:grid}
+.sbclose{position:absolute;right:8px;top:12px;width:26px;height:26px}
+.sidebar{position:relative}
+@media (max-width:900px){.sidebar{position:fixed}}
 @media (min-width:901px){body.sb-collapsed .sidebar{display:none}}
 .updbtn{display:flex;align-items:center;gap:6px;width:100%;margin-top:6px;padding:5px 8px;border-radius:8px;color:var(--muted);font-size:12px;font-weight:500}
 .updbtn:hover{background:var(--hover);color:var(--text)}
@@ -10,7 +15,7 @@
 [data-theme=dark] .fab{background:#6a5a20;color:#f6e7a8}
 .fab .ndot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#d1583a;box-shadow:0 0 0 2px #f5d96b}
 .fab.has .ndot{display:block}
-.sticky.big{z-index:44;padding:6px 14px 10px;box-shadow:0 2px 4px rgba(80,65,30,.12),0 18px 38px rgba(120,90,10,.26);border-radius:8px 8px 22px 8px;transform:rotate(-.6deg)}
+.sticky.big{z-index:44;padding:6px 14px 10px;box-shadow:0 2px 4px rgba(80,65,30,.12),0 18px 38px rgba(120,90,10,.26);border-radius:8px 8px 22px 8px}
 .sticky.big{display:flex;flex-direction:column;min-width:260px;min-height:220px}
 .sticky.big textarea{flex:1;height:auto;min-height:0;resize:none;font-size:14px;line-height:1.6}
 .rz{position:absolute;width:16px;height:16px;z-index:2;touch-action:none}
