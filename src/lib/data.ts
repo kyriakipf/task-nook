@@ -16,7 +16,7 @@ const EMPTY: DataState = { projects: [], domains: [], tasks: [], subtasks: [], p
 type Notify = (msg: string, kind?: 'warn') => void
 type DbResult = PromiseLike<{ error: { message: string } | null }>
 type ItemPatch = Partial<{ title: string; status: Status; notes: string; waiting_on: string }>
-export type TaskPatch = ItemPatch & { domain_id?: string; assignee_id?: string | null }
+export type TaskPatch = ItemPatch & { domain_id?: string | null; project_id?: string; assignee_id?: string | null }
 export interface WriteOpts {
   /** Debounce the database write (ms). The screen updates immediately either way. */
   delay?: number
@@ -161,8 +161,7 @@ export function useData(userId: string, notify: Notify) {
     const g = guard()
     if (g) return g
     apply((d) => {
-      const doms = new Set(d.domains.filter((x) => x.project_id === id).map((x) => x.id))
-      const tasks = new Set(d.tasks.filter((t) => doms.has(t.domain_id)).map((t) => t.id))
+      const tasks = new Set(d.tasks.filter((t) => t.project_id === id).map((t) => t.id))
       return {
         ...d,
         members: d.members.filter((m) => m.project_id !== id),
@@ -184,14 +183,13 @@ export function useData(userId: string, notify: Notify) {
     const remove = current.filter((u) => !userIds.includes(u))
     if (!add.length && !remove.length) return null
     apply((d) => {
-      const doms = new Set(d.domains.filter((x) => x.project_id === project_id).map((x) => x.id))
       return {
         ...d,
         members: [
           ...d.members.filter((m) => m.project_id !== project_id || !remove.includes(m.user_id)),
           ...add.map((user_id) => ({ project_id, user_id })),
         ],
-        tasks: d.tasks.map((t) => (doms.has(t.domain_id) && t.assignee_id && remove.includes(t.assignee_id) ? { ...t, assignee_id: null } : t)),
+        tasks: d.tasks.map((t) => (t.project_id === project_id && t.assignee_id && remove.includes(t.assignee_id) ? { ...t, assignee_id: null } : t)),
       }
     })
     if (remove.length) {
@@ -266,7 +264,7 @@ export function useData(userId: string, notify: Notify) {
   }
 
   /* ---------- tasks ---------- */
-  const addTask = async (v: { domain_id: string; title: string; status: Status; notes: string; assignee_id: string | null }): Promise<Created> => {
+  const addTask = async (v: { project_id: string; domain_id: string | null; title: string; status: Status; notes: string; assignee_id: string | null }): Promise<Created> => {
     const g = guard()
     if (g) return { id: '', error: g }
     const id = newId()

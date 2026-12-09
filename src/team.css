@@ -50,3 +50,12 @@
 .stnone{margin:0;font-size:12px;opacity:.65}
 .sidehead.sec{margin-top:6px}
 .nav.pers{flex:none;overflow:visible;padding-bottom:2px}
+/* domain picker */
+.combo{position:relative}
+.combolist{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;margin:0;padding:4px;list-style:none;max-height:190px;overflow:auto;background:var(--raised);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+.combolist li{padding:6px 9px;border-radius:7px;cursor:pointer;font-size:13px}
+.combolist li:hover{background:var(--hover)}
+.combolist li[aria-selected=true]{font-weight:600}
+.combolist li.create{color:var(--sage-d);font-weight:600}
+.combolist li.none{color:var(--faint);cursor:default}
+.combolist li.none:hover{background:none}
