@@ -15,13 +15,12 @@ body.sb-collapsed .menu{display:grid}
 [data-theme=dark] .fab{background:#6a5a20;color:#f6e7a8}
 .fab .ndot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#d1583a;box-shadow:0 0 0 2px #f5d96b}
 .fab.has .ndot{display:block}
-.sticky.big{z-index:55;padding:6px 14px 10px;box-shadow:0 2px 4px rgba(80,65,30,.12),0 18px 38px rgba(120,90,10,.26);border-radius:8px 8px 22px 8px}
+.sticky.big{z-index:55;padding:6px 14px 10px;box-shadow:none;border-radius:8px}
 .sticky.big{display:flex;flex-direction:column;min-width:260px;min-height:220px}
 .sticky.big textarea{flex:1;height:auto;min-height:0;resize:none;font-size:14px;line-height:1.6}
 .rz{position:absolute;width:16px;height:16px;z-index:2;touch-action:none}
 .rz.nw{left:-4px;top:-4px;cursor:nwse-resize}.rz.se{right:-4px;bottom:-4px;cursor:nwse-resize}
 .rz.ne{right:-4px;top:-4px;cursor:nesw-resize}.rz.sw{left:-4px;bottom:-4px;cursor:nesw-resize}
-.rz.se::after{content:"";position:absolute;right:6px;bottom:6px;width:8px;height:8px;border-right:2px solid rgba(0,0,0,.25);border-bottom:2px solid rgba(0,0,0,.25)}
 .sthead.grab{cursor:grab;touch-action:none;margin:-6px -14px 4px;padding:8px 14px 6px;background:rgba(0,0,0,.05);border-radius:8px 8px 0 0}
 .sthead.grab:active{cursor:grabbing}
 
@@ -33,3 +32,10 @@ body.sb-collapsed .menu{display:grid}
 .stmenu i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .row:focus-visible,.nav-item:focus-visible{outline:2px solid var(--sage);outline-offset:-2px}
 .row:focus-visible .addsub{opacity:1}
+
+.noteonly{position:fixed;inset:0;display:flex;flex-direction:column;background:#fbefb8;color:#4a3f1c}
+[data-theme=dark] .noteonly{background:#4a4220;color:#f6e7a8}
+.noteonly .noh{display:flex;justify-content:space-between;padding:10px 16px;background:rgba(0,0,0,.06);font-weight:600;font-size:13px}
+.noteonly .nos{font-weight:400;font-size:12px;opacity:.7}
+.noteonly textarea{flex:1;border:0;background:transparent;resize:none;padding:12px 16px;font:15px/1.6 inherit;color:inherit;outline:none}
+.noteonly .nof{padding:6px 16px 10px;font-size:11px;opacity:.65}

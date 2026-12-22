@@ -1,0 +1,43 @@
+import { useEffect, useRef, useState } from 'react'
+import { useGeneralNote } from '../lib/generalNote'
+
+/** A bare window with only the general note: open it with the link ending in #/note (e.g. from an OS shortcut). */
+export function NoteOnly({ userId }: { userId: string }) {
+  const note = useGeneralNote(userId)
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'err'>('idle')
+  const ta = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    document.title = 'Quick note'
+    ta.current?.focus()
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        void note.flush().then(() => window.close())
+      }
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [note])
+  useEffect(() => {
+    if (note.loaded) ta.current?.focus()
+  }, [note.loaded])
+  return (
+    <div className="noteonly">
+      <div className="noh">
+        <span>General note</span>
+        <span className="nos">{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'err' ? 'Not saved' : ''}</span>
+      </div>
+      <textarea
+        ref={ta}
+        value={note.text}
+        placeholder="Jot it down now, make tasks later…"
+        aria-label="General note"
+        onChange={(e) => {
+          setState('saving')
+          note.save(e.target.value, (err) => setState(err ? 'err' : 'saved'))
+        }}
+        onBlur={() => void note.flush()}
+      />
+      <div className="nof">Same note as in Task Nook · Esc closes this window</div>
+    </div>
+  )
+}

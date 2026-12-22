@@ -7,6 +7,7 @@ import { GeneralNote } from './components/GeneralNote'
 import { MainPane } from './components/MainPane'
 import { Sticky } from './components/Notes'
 import { Sidebar } from './components/Sidebar'
+import { NoteOnly } from './components/NoteOnly'
 import { Logo } from './components/ui'
 import { WCtx } from './lib/ctx'
 import { useToasts } from './lib/hooks'
@@ -67,6 +68,7 @@ export default function App() {
   if (!isConfigured) body = <ConfigMissing />
   else if (!ready) body = <div className="authwrap"><span className="loading">Loading…</span></div>
   else if (!session) body = <Auth />
+  else if (location.hash === '#/note') body = <NoteOnly key={session.user.id} userId={session.user.id} />
   else body = <Workspace key={session.user.id} session={session} toast={push} />
 
   return (
