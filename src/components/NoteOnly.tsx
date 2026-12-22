@@ -18,6 +18,16 @@ export function NoteOnly({ userId }: { userId: string }) {
     return () => window.removeEventListener('keydown', k)
   }, [note])
   useEffect(() => {
+    try {
+      const w = 360
+      const h = 420
+      window.resizeTo(w, h)
+      window.moveTo(screen.availLeft + screen.availWidth - w - 12, screen.availTop + screen.availHeight - h - 12)
+    } catch {
+      /* the browser may refuse; the window just keeps its size */
+    }
+  }, [])
+  useEffect(() => {
     if (note.loaded) ta.current?.focus()
   }, [note.loaded])
   return (
