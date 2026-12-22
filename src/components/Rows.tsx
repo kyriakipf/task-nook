@@ -33,7 +33,7 @@ export function SubRow({ s }: { s: Subtask }) {
       tabIndex={0}
       role="button"
       onClick={open}
-      onKeyDown={rowKey(open)}
+      onKeyDown={rowKey(open, { done: () => w.toggleDone({ type: 'sub', id: s.id }) })}
     >
       <Checkbox
         checked={s.status === 'done'}
@@ -64,7 +64,7 @@ export function TaskRow({ t }: { t: Task }) {
         tabIndex={0}
         role="button"
         onClick={open}
-        onKeyDown={rowKey(open)}
+        onKeyDown={rowKey(open, { done: () => w.toggleDone({ type: 'task', id: t.id }), collapse: (c) => { if (vis.length && c !== col) w.toggleCollapsed(t.id) } })}
       >
         <button
           type="button"

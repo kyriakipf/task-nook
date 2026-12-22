@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useW } from '../lib/ctx'
+import { cycle } from '../lib/keys'
 import { STATUSES } from '../lib/types'
 import { Avatar } from './ui'
 import type { Status } from '../lib/types'
@@ -214,6 +215,22 @@ function TaskDialog({ domainId, projectId }: { domainId?: string; projectId?: st
   const [notes, setNotes] = useState('')
   const [assignee, setAssignee] = useState(w.me)
   const doms = domains.filter((d) => d.project_id === project)
+  const assignees = ['', ...w.memberIds(project)]
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return
+      const dir = e.shiftKey ? -1 : 1
+      if (e.code === 'KeyA') {
+        e.preventDefault()
+        setAssignee((a) => cycle(assignees, a, dir))
+      } else if (e.code === 'KeyS') {
+        e.preventDefault()
+        setStatus((x) => cycle(STATUSES.map(([key]) => key), x, dir))
+      }
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  })
   return (
     <Modal
       title="New task"
@@ -276,7 +293,7 @@ function TaskDialog({ domainId, projectId }: { domainId?: string; projectId?: st
       <Field label="Title">
         <input autoFocus value={title} maxLength={120} placeholder="What needs doing?" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
       </Field>
-      <Field label="Assignee">
+      <Field label="Assignee (Alt+A)">
         <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
           <option value="">Unassigned</option>
           {w.memberIds(project).map((id) => (
@@ -284,7 +301,7 @@ function TaskDialog({ domainId, projectId }: { domainId?: string; projectId?: st
           ))}
         </select>
       </Field>
-      <Field label="Status">
+      <Field label="Status (Alt+S)">
         <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
           {STATUSES.map(([k, l]) => (
             <option key={k} value={k}>{l}</option>
@@ -303,6 +320,16 @@ function SubDialog({ taskId }: { taskId: string }) {
   const task = w.data.tasks.find((t) => t.id === taskId)
   const [title, setTitle] = useState('')
   const [status, setStatus] = useState<Status>('todo')
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.altKey && e.code === 'KeyS') {
+        e.preventDefault()
+        setStatus((x) => cycle(STATUSES.map(([key]) => key), x, e.shiftKey ? -1 : 1))
+      }
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [])
   return (
     <Modal
       title="New subtask"
@@ -319,7 +346,7 @@ function SubDialog({ taskId }: { taskId: string }) {
       <Field label="Title">
         <input value={title} maxLength={120} placeholder="Subtask title" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
       </Field>
-      <Field label="Status">
+      <Field label="Status (Alt+S)">
         <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
           {STATUSES.map(([k, l]) => (
             <option key={k} value={k}>{l}</option>

@@ -38,12 +38,23 @@ export function Checkbox({ checked, label, onToggle }: { checked: boolean; label
 
 export const BadgeStatic = ({ status }: { status: Status }) => <span className={`badge b-${status}`}>{STATUS_LABEL[status]}</span>
 
-export const rowKey = (fn: () => void) => (e: KeyboardEvent<HTMLElement>) => {
-  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-    e.preventDefault()
-    fn()
+export const rowKey =
+  (open: () => void, extra?: { done?: () => void; collapse?: (c: boolean) => void }) => (e: KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (e.key === 'Enter' && e.shiftKey && extra?.done) {
+      e.preventDefault()
+      extra.done()
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      open()
+    } else if (e.key === 'ArrowLeft' && extra?.collapse) {
+      e.preventDefault()
+      extra.collapse(true)
+    } else if (e.key === 'ArrowRight' && extra?.collapse) {
+      e.preventDefault()
+      extra.collapse(false)
+    }
   }
-}
 
 export function Logo({ size = 26 }: { size?: number }) {
   return (

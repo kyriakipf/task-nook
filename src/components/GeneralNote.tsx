@@ -63,6 +63,17 @@ export function GeneralNote() {
   const [confirmClear, setConfirmClear] = useState(false)
 
   useEffect(() => {
+    const t = () => {
+      setOpen((o) => {
+        if (!o) setPos(readPos())
+        return !o
+      })
+      window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('.sticky.big .stx')?.focus(), 60)
+    }
+    window.addEventListener('tasknook:gnote', t)
+    return () => window.removeEventListener('tasknook:gnote', t)
+  }, [])
+  useEffect(() => {
     try {
       localStorage.setItem(OPEN_KEY, open ? '1' : '0')
     } catch {

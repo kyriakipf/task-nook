@@ -10,6 +10,7 @@ import { Sidebar } from './components/Sidebar'
 import { Logo } from './components/ui'
 import { WCtx } from './lib/ctx'
 import { useToasts } from './lib/hooks'
+import { useHotkeys } from './lib/keys'
 import { useLiveSync } from './lib/live'
 import { isConfigured, supabase } from './lib/supabase'
 import { useWorkspace } from './lib/workspace'
@@ -18,6 +19,7 @@ import type { Toast } from './lib/workspace'
 function Workspace({ session, toast }: { session: Session; toast: Toast }) {
   const w = useWorkspace(session, toast)
   useLiveSync(w.reload, session.user.id)
+  useHotkeys(w)
   return (
     <WCtx.Provider value={w}>
       <div className="app">
