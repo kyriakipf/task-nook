@@ -3,22 +3,34 @@ import { supabase } from './supabase'
 
 /** One private scratch note per person, not tied to any project. */
 export function useGeneralNote(userId: string) {
-  const [text, setText] = useState('')
+  const CK = 'tasknook:gnote:text:' + userId
+  const [text, setText] = useState(() => {
+    try {
+      return localStorage.getItem(CK) ?? ''
+    } catch {
+      return ''
+    }
+  })
   const [loaded, setLoaded] = useState(false)
   const dirty = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const done = useRef<((e: string | null) => void) | undefined>(undefined)
-  const latest = useRef('')
+  const latest = useRef(text)
 
   const load = useCallback(async () => {
     if (dirty.current) return
     const { data } = await supabase.from('general_notes').select('text').eq('user_id', userId).maybeSingle()
     if (!dirty.current) {
       setText(data?.text ?? '')
+      try {
+        localStorage.setItem(CK, data?.text ?? '')
+      } catch {
+        /* ignore */
+      }
       latest.current = data?.text ?? ''
     }
     setLoaded(true)
-  }, [userId])
+  }, [userId, CK])
 
   useEffect(() => {
     void load()
@@ -41,6 +53,11 @@ export function useGeneralNote(userId: string) {
   const save = (v: string, cb?: (e: string | null) => void) => {
     setText(v)
     latest.current = v
+    try {
+      localStorage.setItem(CK, v)
+    } catch {
+      /* ignore */
+    }
     dirty.current = true
     done.current = cb
     window.clearTimeout(timer.current)
