@@ -8,6 +8,19 @@ export function NoteOnly({ userId }: { userId: string }) {
   const ta = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     document.title = 'Quick note'
+    document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach((l) => l.remove())
+    const base = import.meta.env.BASE_URL
+    for (const [href, type, sizes] of [
+      [base + 'note-icon-256.png', 'image/png', '256x256'],
+      [base + 'note-icon.svg', 'image/svg+xml', 'any'],
+    ]) {
+      const l = document.createElement('link')
+      l.rel = 'icon'
+      l.href = href
+      l.type = type
+      l.setAttribute('sizes', sizes)
+      document.head.appendChild(l)
+    }
     ta.current?.focus()
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
